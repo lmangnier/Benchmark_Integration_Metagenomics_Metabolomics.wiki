@@ -8,7 +8,7 @@ Briefly we illustrated:
 
 ## Data Import and Processing
 
-`r  
+```r  
 library(data.table)
 library(dplyr)
 
@@ -33,5 +33,5 @@ species_Adenomas_unaffected  = species_Adenomas_annotated %>% filter(Phenotype =
 metabolites_Adenomas_affected = metabolites_Adenomas_annotated %>% filter(Phenotype == 1)
 metabolites_Adenomas_unaffected  = metabolites_Adenomas_annotated %>% filter(Phenotype == 0)
 
-`
+```
 ## Global Associations
