@@ -1,10 +1,12 @@
-In this page you will find a complete user-guide to apply the most promising methods found in our benchmark entitled "_Decoding the Microbiome-Metabolome Nexus: A Systematic Benchmark of Integrative Strategies_" to jointly analyze metagenomics and metabolomics data. Methods were illustrated in the microbiome-metabolome Adenomas dataset used in our paper for generating synthetic data. Data are freely available at: https://github.com/borenstein-lab/microbiome-metabolome-curated-data/tree/main/data/processed_data/KIM_ADENOMAS_2020. As shown in our paper, method application was done in both affected and unaffected individuals. We also provide ways for combining and visualizing results depending on the research question to generate new biological assumptions.
+In this page you will find a complete user-guide to apply the most promising methods found in our benchmark entitled "_Decoding the Microbiome-Metabolome Nexus: A Systematic Benchmark of Integrative Strategies_" to jointly analyze metagenomics and metabolomics data. Methods were illustrated in the microbiome-metabolome Adenomas dataset used in our paper for generating synthetic data. Data are freely available at: https://github.com/borenstein-lab/microbiome-metabolome-curated-data/tree/main/data/processed_data/KIM_ADENOMAS_2020. As shown in our paper, method application was done in both affected and unaffected individuals. We also provide ways for combining and visualizing results depending on the research question to generate new biological assumptions. 
 
 Briefly we illustrated:
 * the Mantel test when considering **Global Associations**. We also illustrated MMiRKAT if confounding is expected.
-* RDA and PLS-Reg for **Data Summarization**. 
-* MiRKAT and clr-lm for **Individual Associations**.
-* CODA-LASSO and sPLS-Reg for univariate and multivariate **Feature Selection**.
+* RDA and PLS-Reg for **Data Summarization**. Identification of the most contributing features are highlighted. 
+* MiRKAT and clr-lm for **Individual Associations**. We combined the two methods for identifying patterns of associations between species and metabolites.
+* CODA-LASSO and sPLS-Reg for univariate and multivariate **Feature Selection**. We identify different sets of features and associations. 
+
+The code provides could be used for reproducibility to other datasets.
 
 ## Data Import and Processing
 
@@ -53,6 +55,7 @@ apply_var_coef <- function(x){
 ## Global Associations
 In this section we are applying the Mantel test in both affected and unaffected individuals for highlighting different patterns of associations occurring at the global scale. As recommended in the paper, we consider the Euclidean kernel of the ILR transformation for microbiome data while applying the Euclidean distance on metabolites. 
 
+### Mantel test
 ```r
 #We now apply the Mantel
 library(vegan)
@@ -80,6 +83,7 @@ mantel(Euclidean_ilr_species_Adenomas_unaffected, Euclidean_metabolites_Adenomas
 ```
 There seems to have a distinct pattern of global association between affected and unaffected samples. However, association may be biased by certain factors, such as the smoking status, gender, Age, or Race. In this case, MMiRKAT should be considered. We, however, have to filter out species and metabolites keeping only the top-n most variable (based on the coefficient of variation) to ensure the method runs properly. n corresponds to half the number of individuals in the unaffected group. 
 
+### MMiRKAT
 ```r
 covar_affected_Adenomas = metadata_Adenomas %>% filter(Phenotype==1) %>% select(c("Gender", "Chem ID / Smoking history", "Race","Age"))
 covar_unaffected_Adenomas = metadata_Adenomas %>% filter(Phenotype==0) %>% select(c("Gender", "Chem ID / Smoking history", "Race", "Age"))
@@ -149,6 +153,7 @@ At first glance, the association is not confounded by the variables considered. 
 
 One interesting thing is to recapitulate data variability accounting for the between-omics correlation. As concluded in our paper, we illustrate here RDA and PLS-Reg, assuming that microbiome explains the metabolome. 
 
+### RDA
 Starting with the RDA:
 
 ```r
@@ -194,7 +199,8 @@ However, as illustrated in our paper RDA can be used to extract loadings of spec
 
 Interestingly, there are different species and metabolites contributing the most on the first RDA component in the three groups.
 
-Consistently with PLS-Reg, we obtain similar results, while a different set of features contributing the most in our two groups of interest.
+### PLS-Reg
+Consistently, with PLS-Reg, we obtain similar results, while a different set of features contributing the most in our two groups of interest.
 
 ![PLS_Github](https://github.com/user-attachments/assets/398e7b13-da6b-47a5-8c8c-a8ef7d19f7d1)
 
@@ -241,6 +247,7 @@ For individual associations, we considered a two-stage procedure where we fit Mi
 
 We focused on _N-acetyl-cadaverine_ which has been found significantly associated in the two group. A quick overview of the volcano plots shows that only few species drive the global signal with high estimates. 
 
+### clr-lm
 ![Volcano_Github](https://github.com/user-attachments/assets/51585ab6-4686-4254-adcb-25844e0f657a)
 
 At the global level, differences in interactions can be observed using network-based approaches. 
@@ -255,6 +262,7 @@ Finally, we applied both CODA-LASSO and sPLS-Reg for identifying core features.
 
 We first apply the CODA-LASSO filtering out species with a too high proportion of zeros, visualizing associations through a network-based representation, as shown in the previous section. Focus is done on the significant metabolites provided by MiRKAT. The main advantage of CODA-LASSO over the clr-lm is to automatically remove non-significant associations. 
 
+### CODA-LASSO
 ```r
 library(coda4microbiome)
 
@@ -305,6 +313,7 @@ ggnet::ggnet2(graph_metabo_species_CODA, color= "Type", color.palette =col ,size
 
 Networks show high complexity exhibiting various patterns of connections. Applications of methods to extract information from graph can be used here.
 
+### sPLS-Reg
 Finally, we used the sPLS-Reg.
 
 ```r
@@ -339,3 +348,5 @@ purrr::imap(spls.reg.final, ~mixOmics::plotVar(.x, var.names = F, pch = c(19,19)
 Species are represented in blue and metabolites in orange. 
 
 ## Conclusion
+
+We have applied the most promising methods found in our paper "_Decoding the Microbiome-Metabolome Nexus: A Systematic Benchmark of Integrative Strategies_" on a dataset for Adenomas. We briefly illustrated how methods can be combined at different levels for identifying various patterns of associations. 
