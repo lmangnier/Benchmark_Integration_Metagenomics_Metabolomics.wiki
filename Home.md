@@ -1,8 +1,8 @@
-In this page you will find a complete user-guide to apply the most promising methods found in our benchmark entitled "_Decoding the Microbiome-Metabolome Nexus: A Systematic Benchmark of Integrative Strategies_" to jointly analyze metagenomics and metabolomics data. Methods were illustrated in the microbiome-metabolome Adenomas dataset used in our paper for generating synthetic data. Data are freely available at: https://github.com/borenstein-lab/microbiome-metabolome-curated-data/tree/main/data/processed_data/KIM_ADENOMAS_2020. As shown in our paper, method application was done in both affected and unaffected individuals. We also provide ways for visualizing results depending on the research question.
+In this page you will find a complete user-guide to apply the most promising methods found in our benchmark entitled "_Decoding the Microbiome-Metabolome Nexus: A Systematic Benchmark of Integrative Strategies_" to jointly analyze metagenomics and metabolomics data. Methods were illustrated in the microbiome-metabolome Adenomas dataset used in our paper for generating synthetic data. Data are freely available at: https://github.com/borenstein-lab/microbiome-metabolome-curated-data/tree/main/data/processed_data/KIM_ADENOMAS_2020. As shown in our paper, method application was done in both affected and unaffected individuals. We also provide ways for combining and visualizing results depending on the research question to generate new biological assumptions.
 
 Briefly we illustrated:
 * the Mantel test when considering **Global Associations**. We also illustrated MMiRKAT if confounding is expected.
-* RDA and PLS-Reg for **Data Summarization**.
+* RDA and PLS-Reg for **Data Summarization**. 
 * MiRKAT and clr-lm for **Individual Associations**.
 * CODA-LASSO and sPLS-Reg for univariate and multivariate **Feature Selection**.
 
@@ -11,6 +11,8 @@ Briefly we illustrated:
 ```r  
 library(data.table)
 library(dplyr)
+library(ggplot2)
+library(patwork)
 
 metabolites_Adenomas = fread("metabolites_Adenomas.tsv", sep="\t", header = TRUE)
 species_Adenomas = fread("genera_counts_Adenomas.tsv", sep="\t", header=TRUE)
@@ -152,13 +154,13 @@ At the global level, differences in interactions can be observed using network-b
 
 ![image (4)](https://github.com/user-attachments/assets/8aae351c-b066-4af3-850f-ab477fb6b41e)
 
-Combining different individual association methods can easily be performed with other types of aggregated methods, such as Log-contrast or using ACAT on the clr-lm. 
+Combining different individual association methods can easily be performed with other types of aggregated methods, such as Log-contrast or using ACAT on the p-values provided by the clr-lm. 
 
 ## Feature Selection
 
 Finally, we applied both CODA-LASSO and sPLS-Reg for identifying core features. 
 
-We first apply the CODA-LASSO filtering out species with a too high proportion of zeros, visualizing associations through a network-based representation.
+We first apply the CODA-LASSO filtering out species with a too high proportion of zeros, visualizing associations through a network-based representation, as shown in the previous section. Focus is done on the significant metabolites provided by MiRKAT. The main advantage of CODA-LASSO over the clr-lm is to automatically remove non-significant associations. 
 
 ```r
 library(coda4microbiome)
@@ -168,10 +170,11 @@ species_Adenomas_unaffected_filtered = species_Adenomas_unaffected %>% as.data.f
 
 results_CODA_affected = list()
 
-for(col in colnames(metabolites_Adenomas_affected)){
+for(col in signif_metabolites_affected){
   print(col)
   results_CODA_affected[[col]] = coda_glmnet(species_Adenomas_affected_filtered, metabolites_Adenomas_affected, showPlots=FALSE)
 }
+
 
 results_CODA_unaffected = list()
 
@@ -184,6 +187,7 @@ for(col in colnames(metabolites_Adenomas_unaffected)){
 #We create a function which takes a list of CODA-LASSO objects, returning a graph 
 
 networks_from_CODA_LASSO = function(l){
+  library(igraph)
   df_metabo_species_CODA = do.call("rbind",lapply(1:length(l), function(x){
   if(length(l[[x]]$taxa.name)>0){
     data.frame("from"=names(l)[x], "to" = l[[x]]$taxa.name, "Weight" = l[[x]]$`log-contrast coefficients` )
@@ -191,9 +195,9 @@ networks_from_CODA_LASSO = function(l){
   }
 }))
 
-graph_metabo_species_CODA = igraph::graph_from_data_frame(df_metabo_species_CODA .CODA, vertices = c(unique(df_metabo_species_CODA_affected $from), unique(df_metabo_species_CODA$to)), directed = FALSE)
-E(graph_metabo_species_CODA)$width = abs(df.metabo.species.CODA$Weight)
-E(graph_metabo_species_CODA)$Color = ifelse(df.metabo.species.CODA$Weight<0, "green", "red")
+graph_metabo_species_CODA = igraph::graph_from_data_frame(df_metabo_species_CODA, vertices = c(unique(df_metabo_species_CODA$from), unique(df_metabo_species_CODA$to)), directed = FALSE)
+E(graph_metabo_species_CODA)$width = abs(df_metabo_species_CODA$Weight)
+E(graph_metabo_species_CODA)$Color = ifelse(df_metabo_species_CODA$Weight<0, "green", "red")
 V(graph_metabo_species_CODA)$Type = ifelse(names(V(graph_metabo_species_CODA))%in%unique(df_metabo_species_CODA $from), "Metabolites", "Species" )
 V(graph_metabo_species_CODA)$VColor = ifelse(V(graph_metabo_species_CODA)$Type=="Metabolites", "pink", "brown" )
 
@@ -202,7 +206,8 @@ ggnet::ggnet2(graph_metabo_species_CODA, color= "Type", color.palette =col ,size
 
 }
 
-networks_from_CODA_LASSO(results_CODA_affected)
-networks_from_CODA_LASSO(results_CODA_unaffected)
+(networks_from_CODA_LASSO(results_CODA_affected) + ggtitle("Affected")) + (networks_from_CODA_LASSO(results_CODA_unaffected) + ggtitle("Affected"))
 ```
+![Figure_CODA_Github](https://github.com/user-attachments/assets/10dca02a-b3bb-4ec7-9943-81384c43f94f)
 
+Networks show high complexity exhibiting various patterns of connections. Applications of methods to extract information from graph can be used here. 
