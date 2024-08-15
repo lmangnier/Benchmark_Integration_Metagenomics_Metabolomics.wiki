@@ -337,3 +337,5 @@ purrr::imap(spls.reg.final, ~mixOmics::plotVar(.x, var.names = F, pch = c(19,19)
 ![Correlation_Plot_Github_Aff](https://github.com/user-attachments/assets/244c4c06-f013-42e2-bfec-4170ba4dbe89)
 
 Species are represented in blue and metabolites in orange. 
+
+## Conclusion
