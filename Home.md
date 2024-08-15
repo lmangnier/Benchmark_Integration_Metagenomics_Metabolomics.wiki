@@ -78,7 +78,7 @@ mantel(Euclidean_ilr_species_Adenomas_unaffected, Euclidean_metabolites_Adenomas
 #     Significance: 0.233
 
 ```
-As found in our paper, there seems to be a distinct pattern of the global association between affected and unaffected samples. However, association may be biased by certain factors, such as the smoking status, gender, Age, or Race. In this case, MMiRKAT should be considered. We, however, have to filter out species and metabolites keeping only the top-n most variable (based on the coefficient of variation) to ensure the method runs properly. n corresponds to half the number of individuals in the unaffected group. 
+There seems to have a distinct pattern of global association between affected and unaffected samples. However, association may be biased by certain factors, such as the smoking status, gender, Age, or Race. In this case, MMiRKAT should be considered. We, however, have to filter out species and metabolites keeping only the top-n most variable (based on the coefficient of variation) to ensure the method runs properly. n corresponds to half the number of individuals in the unaffected group. 
 
 ```r
 covar_affected_Adenomas = metadata_Adenomas %>% filter(Phenotype==1) %>% select(c("Gender", "Chem ID / Smoking history", "Race","Age"))
@@ -165,12 +165,12 @@ met.list = list( "affected" = metabolites_Adenomas_affected %>% as.data.frame() 
 spe.rda = purrr::map2(spe.list, met.list, ~rda(.x ~ ., data = .y))
 
 
-var_prop.rda <- purrr::map(spe.rda, ~ summary(eigenvals(.x)) %>% t %>% as.data.frame() %>% tibble::rownames_to_column("RDA") %>%
+var_prop.rda = purrr::map(spe.rda, ~ summary(eigenvals(.x)) %>% t %>% as.data.frame() %>% tibble::rownames_to_column("RDA") %>%
                              dplyr::filter(stringr::str_detect(RDA, "RDA")) %>%
                              dplyr::select("Cumulative Proportion") %>%
                              dplyr::mutate(index = 1:nrow(.)))
 
-var_prop_plot.rda <- purrr::imap(var_prop.rda, ~ ggplot(.x, aes(x = index, y = `Cumulative Proportion`)) +
+var_prop_plot.rda = purrr::imap(var_prop.rda, ~ ggplot(.x, aes(x = index, y = `Cumulative Proportion`)) +
                                    geom_line() +
                                    geom_point() +
                                    theme_minimal() +
@@ -187,14 +187,14 @@ var_prop_plot.rda$affected + var_prop_plot.rda$unaffected
 Considering half the most variable features in two groups, we observe a similar pattern of explained variances in the two groups. 
 ![RDA_Explained_Github](https://github.com/user-attachments/assets/e76db5d0-3909-4f72-8a8c-12b0446ffe75)
 
-However, as illustrated in our paper RDA can be used to extract loadings of species. Here we focus only on the top-20 considering the entire population, only affected and unaffected individuals, respectively. We include here the total population for highlighting how results are modified when pooling both affected and unaffected samples. 
+However, as illustrated in our paper RDA can be used to extract loadings of species. Here we focus only on the top-20 considering the entire population, only affected and unaffected individuals, respectively. We include here the total population for highlighting how results can be modified when pooling both affected and unaffected samples. 
 
 
 ![image (6)](https://github.com/user-attachments/assets/6602e097-ff18-44ed-ad10-24eba09ae013)
 
 Interestingly, there are different species and metabolites contributing the most on the first RDA component in the three groups.
 
-Following with PLS-Reg, we obtain consistent results, while a different set of features contributing the most in our two groups of interest.
+Consistently with PLS-Reg, we obtain similar results, while a different set of features contributing the most in our two groups of interest.
 
 ![PLS_Github](https://github.com/user-attachments/assets/398e7b13-da6b-47a5-8c8c-a8ef7d19f7d1)
 
@@ -202,11 +202,11 @@ Following with PLS-Reg, we obtain consistent results, while a different set of f
 library(mixOmics)
 
 
-plot_loadings <- function(spls_res, titre){
+plot_loadings = function(spls_res, titre){
   
-  loadings_X <- spls_res$loadings$X %>% as.data.frame() %>% dplyr::mutate(block = "OTU")
-  loadings_Y <- spls_res$loadings$Y %>% as.data.frame() %>% dplyr::mutate(block = "Metabolites")
-  loadings <- dplyr::bind_rows(loadings_X, loadings_Y) %>%
+  loadings_X = spls_res$loadings$X %>% as.data.frame() %>% dplyr::mutate(block = "OTU")
+  loadings_Y = spls_res$loadings$Y %>% as.data.frame() %>% dplyr::mutate(block = "Metabolites")
+  loadings = dplyr::bind_rows(loadings_X, loadings_Y) %>%
     tibble::rownames_to_column("feature") %>%
     dplyr::select(-comp2) %>%
     dplyr::mutate(abs_comp1 = abs(comp1),
