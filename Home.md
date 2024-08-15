@@ -33,17 +33,26 @@ species_Adenomas_unaffected  = species_Adenomas_annotated %>% filter(Phenotype =
 metabolites_Adenomas_affected = metabolites_Adenomas_annotated %>% filter(Phenotype == 1) %>% select(-c("Sample", colnames(metadata_Adenomas)))
 metabolites_Adenomas_unaffected  = metabolites_Adenomas_annotated %>% filter(Phenotype == 0) %>% select(-c("Sample", colnames(metadata_Adenomas)))
 
+#Function which removes taxa and metabolites with weak variances, due to a high proportions of zeros in our case. 
+
+apply_nzv_filter = function(x, freqCut = 95/5, uniqueCut = 10){
+  nzv <- mixOmics::nearZeroVar(x = x, freqCut = freqCut, uniqueCut = uniqueCut)
+  if(length(nzv$Position) > 0) x <- x[, -nzv$Position]
+  return(x)}
 ```
 ## Global Associations
-In this section we are applying the Mantel test in both affected and unaffected individuals for highlighting different patterns of associations occurring at the global scale. As recommended in the paper, we consider the Euclidena kernel of the ILR transformation for microbiome data while applying the Euclidean distance on metabolites
+In this section we are applying the Mantel test in both affected and unaffected individuals for highlighting different patterns of associations occurring at the global scale. As recommended in the paper, we consider the Euclidean kernel of the ILR transformation for microbiome data while applying the Euclidean distance on metabolites. 
 
 ```r
 #We now apply the Mantel
 library(vegan)
 library(compositions)
 
-ilr_species_Adenomas_affected = species_Adenomas_affected %>%  ilr
-ilr_species_Adenomas_unaffected = species_Adenomas_unaffected %>% ilr
+metabolites_Adenomas_affected = metabolites_Adenomas_affected %>% apply_nzv_filter()
+metabolites_Adenomas_unaffected  = metabolites_Adenomas_unaffected %>% apply_nzv_filter()
+
+ilr_species_Adenomas_affected = species_Adenomas_affected %>%  ilr %>% apply_nz_filter()
+ilr_species_Adenomas_unaffected = species_Adenomas_unaffected %>% ilr %>% apply_nz_filter()
 
 Euclidean_ilr_species_Adenomas_affected = dist(ilr_species_Adenomas_affected)
 Euclidean_ilr_species_Adenomas_unaffected = dist(ilr_species_Adenomas_unaffected)
@@ -51,92 +60,99 @@ Euclidean_ilr_species_Adenomas_unaffected = dist(ilr_species_Adenomas_unaffected
 Euclidean_metabolites_Adenomas_affected = dist(metabolites_Adenomas_affected)
 Euclidean_metabolites_Adenomas_unaffected = dist(metabolites_Adenomas_unaffected)
 
-mantel(Euclidean_ilr_species_Adenomas_affected, Euclidean_metabolites_Adenomas_affected)
-#Mantel statistic r: 0.1808 
-#      Significance: 0.006 
-mantel(Euclidean_ilr_species_Adenomas_unaffected, Euclidean_metabolites_Adenomas_unaffected)
-#Mantel statistic r: 0.05852 
-#      Significance: 0.2 
+mantel(Euclidean_ilr_species_Adenomas_affected, Euclidean_metabolites_Adenomas_affected, method="spearman")
+#Mantel statistic r: 0.1112 
+#      Significance: 0.027 
+mantel(Euclidean_ilr_species_Adenomas_unaffected, Euclidean_metabolites_Adenomas_unaffected, method = "spearman")
+#Mantel statistic r: 0.05022 
+#     Significance: 0.233
 
 ```
-As found in our paper, there seems to be a distinct pattern of global association between affected and unaffected samples. However, association may be biased by certain factors, such as the smoking status, gender, Age, or Race. In this case, MMiRKAT should be considered. We, however, have to filter out species and metabolites keeping only the top-51 most variable (based on the coefficient of variation) to ensure the method runs properly. 51 corresponds to half the number of individuals in the unaffected group. 
+As found in our paper, there seems to be a distinct pattern of global association between affected and unaffected samples. However, association may be biased by certain factors, such as the smoking status, gender, Age, or Race. In this case, MMiRKAT should be considered. We, however, have to filter out species and metabolites keeping only the top-n most variable (based on the coefficient of variation) to ensure the method runs properly. n corresponds to half the number of individuals in the unaffected group. 
 
 ```r
-library(MiRKAT)
-
 covar_affected_Adenomas = metadata_Adenomas %>% filter(Phenotype==1) %>% select(c("Gender", "Chem ID / Smoking history", "Race","Age"))
 covar_unaffected_Adenomas = metadata_Adenomas %>% filter(Phenotype==0) %>% select(c("Gender", "Chem ID / Smoking history", "Race", "Age"))
 
-species_Adenomas_affected_top51 = species_Adenomas_affected %>% select(order(apply(species_Adenomas_affected, 2, function(col) sd(col)/mean(col)), decreasing=T)[1:51])
-species_Adenomas_unaffected_top51 = species_Adenomas_unaffected %>% select(order(apply(species_Adenomas_unaffected, 2, function(col) sd(col)/mean(col)), decreasing=T)[1:51])
-
-metabolites_Adenomas_affected_top51 = metabolites_Adenomas_affected %>% select(order(apply(metabolites_Adenomas_affected, 2, function(col) sd(col)/mean(col)), decreasing=T)[1:51])
-metabolites_Adenomas_unaffected_top51 = metabolites_Adenomas_unaffected %>% select(order(apply(metabolites_Adenomas_unaffected, 2, function(col) sd(col)/mean(col)), decreasing=T)[1:51])
-
-ilr_species_Adenomas_affected_top51 = species_Adenomas_affected_top51 %>%  ilr
-ilr_species_Adenomas_unaffected_top51 = species_Adenomas_unaffected_top51 %>% ilr
+ilr_species_Adenomas_affected = as.data.frame(ilr_species_Adenomas_affected)
+ilr_species_Adenomas_unaffected = as.data.frame(ilr_species_Adenomas_unaffected)
 
 
-Euclidean_ilr_species_Adenomas_affected_top51 = dist(ilr_species_Adenomas_affected_top51)
-Euclidean_ilr_species_Adenomas_unaffected_top51 = dist(ilr_species_Adenomas_unaffected_top51)
+ilr_species_Adenomas_affected_top = ilr_species_Adenomas_affected %>% apply_var_coef()
+ilr_species_Adenomas_unaffected_top = ilr_species_Adenomas_unaffected %>% apply_var_coef()
 
-D2K_affected_top51 = D2K(as.matrix(Euclidean_ilr_species_Adenomas_affected_top51))
-D2K_unaffected_top51 = D2K(as.matrix(Euclidean_ilr_species_Adenomas_unaffected_top51))
+metabolites_Adenomas_affected_top = as.data.frame(metabolites_Adenomas_affected) %>% apply_var_coef()
+metabolites_Adenomas_unaffected_top = as.data.frame(metabolites_Adenomas_unaffected) %>% apply_var_coef()
 
-#With adjustment for gender and smoking status
-MMiRKAT(Y=as.matrix(metabolites_Adenomas_affected_top51), Ks = D2K_affected_top51, X = covar_affected_Adenomas, returnR2 = T,returnKRV = T)
 
+Euclidean_ilr_species_Adenomas_affected_top = dist(ilr_species_Adenomas_affected_top)
+Euclidean_ilr_species_Adenomas_unaffected_top = dist(ilr_species_Adenomas_unaffected_top)
+
+D2K_affected_top = D2K(as.matrix(Euclidean_ilr_species_Adenomas_affected_top))
+D2K_unaffected_top = D2K(as.matrix(Euclidean_ilr_species_Adenomas_unaffected_top))
+
+MMiRKAT(Y=as.matrix(metabolites_Adenomas_affected_top), Ks = D2K_affected_top, X = covar_affected_Adenomas, returnR2 = T,returnKRV = T)
 #$p_values
-#[1] 0.4071254
+#[1] 0.03158883
 
 #$KRV
-#[1] 1.848275e-06
+#[1] 2.403207e-07
 
 #$R2
-#[1] 0.00370199
+#[1] 0.05978619
 
-MMiRKAT(Y=as.matrix(metabolites_Adenomas_unaffected_top51), Ks = D2K_unaffected_top51, X = covar_unaffected_Adenomas,returnKRV = T, returnR2 = T)
-
+MMiRKAT(Y=as.matrix(metabolites_Adenomas_unaffected_top), Ks = D2K_unaffected_top, X = covar_unaffected_Adenomas,returnKRV = T, returnR2 = T)
 #$p_values
-#[1] 0.09189259
+#[1] 0.04306453
 
 #$KRV
-#[1] 1.701972e-06
+#[1] 5.867225e-07
 
 #$R2
-#[1] 0.006287138
+#[1] 0.04313338
 
-#Without adjustment
-MMiRKAT(Y=as.matrix(metabolites_Adenomas_affected_top51), Ks = D2K_affected_top51, returnR2 = T,returnKRV = T)
 
+MMiRKAT(Y=as.matrix(metabolites_Adenomas_affected_top), Ks = D2K_affected_top, returnR2 = T,returnKRV = T)
 #$p_values
-#[1] 0.390498
+#[1] 0.03551518
 
 #$KRV
-#[1] 1.848275e-06
+#[1] 2.403207e-07
 
 #$R2
-#[1] 0.00370199
+#[1] 0.05978619
 
-MMiRKAT(Y=as.matrix(metabolites_Adenomas_unaffected_top51), Ks = D2K_unaffected_top51,returnKRV = T, returnR2 = T)
-
+MMiRKAT(Y=as.matrix(metabolites_Adenomas_unaffected_top), Ks = D2K_unaffected_top,returnKRV = T, returnR2 = T)
 #$p_values
-#[1] 0.1188919
+#[1] 0.04996127
 
 #$KRV
-#[1] 1.701972e-06
+#[1] 5.867225e-07
 
 #$R2
-#[1] 0.006287138
+#[1] 0.04313338
 
 ```
 At first glance, the association is not confounded by the variables considered. 
 
+## Data Summarization
+
+One interesting thing is to recapitulate data variability accounting for the between-omics correlation. As concluded in our paper, we illustrate here RDA and PLS-Reg, assuming that microbiome explain the metabolome.
+
 
 ## Individual Associations
 
-For individual associations, we considered a two-stage procedure where we fit MiRKAT between each metabolite and species then we apply a clr-lm to trace-back which species drive the signal where we found a significant signal. 
+For individual associations, we considered a two-stage procedure where we fit MiRKAT between each metabolite and species then we apply a clr-lm to trace-back which species drive the signal where we found a significant association. For example, we found 93 and 98 metabolites significantly associated with species in unaffected and affected samples, respectively. We corrected for multiplicity here, using Bonferroni-corrected p-values in each group. 
 
+We focused on _N-acetyl-cadaverine_ which has been found significantly associated in the two group. A quick overview of the volcano plots shows that only few species drive the global signal with high estimates. 
+
+![Volcano_Github](https://github.com/user-attachments/assets/51585ab6-4686-4254-adcb-25844e0f657a)
+
+At the global level, differences in interactions can be observed using network-based approaches. 
+
+![image (4)](https://github.com/user-attachments/assets/8aae351c-b066-4af3-850f-ab477fb6b41e)
+
+Combining different individual association methods can easily be performed with other types of aggregated methods, such as Log-contrast or using ACAT on the clr-lm. 
 
 ## Feature Selection
 
@@ -147,11 +163,14 @@ We first apply the CODA-LASSO filtering out species with a too high proportion o
 ```r
 library(coda4microbiome)
 
+species_Adenomas_affected_filtered = species_Adenomas_affected %>% as.data.frame() %>% apply_nzv_filter()
+species_Adenomas_unaffected_filtered = species_Adenomas_unaffected %>% as.data.frame() %>% apply_nzv_filter()
+
 results_CODA_affected = list()
 
 for(col in colnames(metabolites_Adenomas_affected)){
   print(col)
-  results_CODA_affected[[col]] = coda_glmnet(species_Adenomas_affected %>% select(-which(colSums(species_Adenomas_affected==0)/240 > 0.5)), metabolites_Adenomas_affected %>% select(all_of(col)) %>% unlist())
+  results_CODA_affected[[col]] = coda_glmnet(species_Adenomas_affected_filtered, metabolites_Adenomas_affected, showPlots=FALSE)
 }
 
 results_CODA_unaffected = list()
@@ -182,6 +201,7 @@ col = c("Metabolites" = "#BC3C29FF", "Species" = "#0072B5FF") #same colors as in
 ggnet::ggnet2(graph_metabo_species_CODA, color= "Type", color.palette =col ,size=4,edge.size="width", edge.color = "Color", color.legend = "Type")
 
 }
+
 networks_from_CODA_LASSO(results_CODA_affected)
 networks_from_CODA_LASSO(results_CODA_unaffected)
 ```
