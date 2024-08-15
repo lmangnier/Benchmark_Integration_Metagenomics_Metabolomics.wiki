@@ -138,7 +138,7 @@ At first glance, the association is not confounded by the variables considered.
 For individual associations, we considered a two-stage procedure where we fit MiRKAT between each metabolite and species then we apply a clr-lm to trace-back which species drive the signal where we found a significant signal. 
 
 
-##Feature Selection
+## Feature Selection
 
 Finally, we applied both CODA-LASSO and sPLS-Reg for identifying core features. 
 
