@@ -247,7 +247,7 @@ For individual associations, we considered a two-stage procedure where we fit Mi
 
 We focused on _N-acetyl-cadaverine_ which has been found significantly associated in the two group. A quick overview of the volcano plots shows that only few species drive the global signal with high estimates. 
 
-### clr-lm
+### MiRKAT + clr-lm
 ![Volcano_Github](https://github.com/user-attachments/assets/51585ab6-4686-4254-adcb-25844e0f657a)
 
 At the global level, differences in interactions can be observed using network-based approaches. 
